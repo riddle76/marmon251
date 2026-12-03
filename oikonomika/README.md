@@ -1,6 +1,6 @@
 # Marmon251 Money — mobile, device-only
 
-Greek personal budgeting PWA. Open the current URL in Safari and use Share → Add to Home Screen. Start the installed icon before entering records.
+Greek personal budgeting PWA. Open https://riddle76.github.io/marmon251/oikonomika/ in Safari and use Share → Add to Home Screen. Start the installed icon before entering records.
 
 ## Fast entry
 
@@ -19,4 +19,10 @@ Recurring defaults: salary €1,000 (days 5–6) and SEO €600 (days 20–26). 
 ## Verification
 
 From this directory: `node --test tests/*.test.cjs`.
-Release v7 versions all frontend assets and its offline cache. Hosted editions serve static code only; no cloud data endpoint is deployed.
+Release v12 versions all frontend assets and its offline cache. Hosted editions serve static code only; no cloud data endpoint is deployed.
+
+## Current entry shortcuts
+
+Supermarket, fuel, linked card settlements, bills and child expenses have dedicated buttons. Today/yesterday and account selection are visible. Per-description account/person defaults are saved with the local records; repeat copies an ordinary expense into a review form dated today. Speech text is interpreted locally and always reviewed before saving. The app only starts its own recognition when on-device Greek recognition is available; otherwise use keyboard dictation or type. Keyboard dictation processing depends on OS settings. No ChatGPT or GitHub login is needed to use the published app.
+
+Records on the previous chatgpt.site origin are separate. Export JSON there and import it here if needed; records already on this GitHub Pages origin keep the existing storage key. Install/open the Home Screen icon before entering your ongoing records.

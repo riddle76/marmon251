@@ -1,0 +1,2 @@
+/* Validate before the legacy application reads its existing storage key. */
+(()=>{try{const raw=localStorage.getItem(DeviceStore.key);if(raw!==null){const data=DeviceStore.read(localStorage,F.validate);if(JSON.stringify(data)!==raw){localStorage.setItem(DeviceStore.key,JSON.stringify(data));window.moneyRecoveryNotice=true;}}}catch(error){window.moneyStorageBlocked=true;window.moneyStorageError=error.message;}})();
