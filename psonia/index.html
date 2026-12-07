@@ -26,15 +26,15 @@ button,input,textarea{font:inherit;color:inherit;background:var(--card);border:1
 .theme-control{display:flex;align-items:center;gap:8px;justify-content:flex-end;margin:0;color:var(--muted);font-size:.875rem}
 .theme-control select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:4px 8px;max-width:100%}
 </style>
-<script defer src="app.js?v=15"></script>
+<script defer src="app.js?v=16"></script>
 </head>
 <body>
 <header><div><div class="brand"><img src="icon.svg" alt="" width="24" height="24"><span>Marmon251</span></div><h1>Κοινά Ψώνια</h1><p id="mode" class="muted"></p></div><button id="invite-open" type="button">Κοινή χρήση</button></header>
 <main>
 <label class="theme-control">Χρώμα εφαρμογής<select id="shopping-theme"><option value="green">Πράσινο</option><option value="blue">Μπλε</option><option value="teal">Πετρόλ</option><option value="amber">Κεχριμπαρί</option><option value="orange">Πορτοκαλί</option><option value="red">Κόκκινο</option><option value="rose">Ροζ</option><option value="purple">Μοβ</option><option value="slate">Γκρι</option></select></label>
-<form id="add" class="card"><label for="entry"><strong>Τι χρειάζεσαι;</strong></label><textarea id="entry" aria-describedby="entry-help" required placeholder="Γάλα πατάτες 6 αυγά"></textarea>
+<form id="add" class="card"><label for="entry"><strong>Τι χρειάζεσαι;</strong></label><textarea id="entry" aria-describedby="entry-help entry-status" required placeholder="Γάλα πατάτες 6 αυγά"></textarea>
 <p id="entry-help" class="muted">Για υπαγόρευση, πάτησε το μικρόφωνο στο ελληνικό πληκτρολόγιο. Πες «γάλα, κόμμα, τετράδια» και πάτησε «Προσθήκη στη λίστα».</p>
-<button class="primary wide">Προσθήκη στη λίστα</button></form>
+<button class="primary wide">Προσθήκη στη λίστα</button><div id="entry-status" class="muted" role="status"></div></form>
 <details class="card favorites-card"><summary><strong>Τα συχνά μου</strong></summary>
 <p id="favorite-empty" class="muted">Πάτησε το ☆ δίπλα σε ένα προϊόν για να το κρατήσεις εδώ.</p>
 <ul id="favorite-items"></ul></details>

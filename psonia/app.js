@@ -348,8 +348,9 @@ async function changeItems(path, method, body, localChange, localKey = 'local') 
     if (busy) return false;
     busy = true;
     try {
+        let result = {};
         if (device.connection) {
-            const result = await api(path, { method, body });
+            result = await api(path, { method, body });
             await refresh(true);
             if (result.requested && result.added < result.requested) {
                 error = 'Η κοινή λίστα δέχεται έως 100 προϊόντα. Προστέθηκαν ' + result.added + '.';
@@ -362,7 +363,7 @@ async function changeItems(path, method, body, localChange, localKey = 'local') 
             error = '';
         }
         render();
-        return true;
+        return result;
     } catch (failure) {
         error = failure.name === 'TypeError' || failure.name === 'TimeoutError' ?
             'Δεν υπάρχει σύνδεση. Δοκίμασε ξανά.' : failure.message;
@@ -409,18 +410,57 @@ function readInvite() {
     }
 }
 
+function remainingShoppingDraft(submitted, current, titles, added) {
+    const pending = titles.slice(added);
+    if (current === submitted) return pending.join('\n');
+
+    // If the user appended a separate entry, replace just the submitted block.
+    // Preserve arbitrary edits verbatim rather than trying to infer what changed.
+    if (current.startsWith(submitted)) {
+        const suffix = current.slice(submitted.length);
+        if (/^\s*[,;:!?•\n]/u.test(suffix)) {
+            const next = suffix.replace(/^[\s,;:!?•]+/u, '');
+            return [...pending, next].filter(Boolean).join('\n');
+        }
+    }
+    const editedTitles = new Set(splitShopping(current));
+    return [...pending.filter(title => !editedTitles.has(title)), current].filter(Boolean).join('\n');
+}
+
 $('#add').onsubmit = async event => {
     event.preventDefault();
     const field = $('#entry');
-    const titles = splitShopping(field.value).filter(title => title.length <= 140);
-    if (!titles.length) return;
-    if (titles.length > 30) {
-        error = 'Πρόσθεσε έως 30 προϊόντα τη φορά.';
-        render();
+    const status = $('#entry-status');
+    const submitted = field.value;
+    const titles = splitShopping(submitted);
+    if (!titles.length || busy) return;
+    if (titles.some(title => title.length > 140)) {
+        status.textContent = 'Μία περιγραφή ξεπερνά τους 140 χαρακτήρες. Συντόμευσέ την και δοκίμασε ξανά.';
         return;
     }
+    if (titles.length > 30) {
+        status.textContent = 'Πρόσθεσε έως 30 προϊόντα τη φορά.';
+        return;
+    }
+    status.textContent = '';
+    const shared = Boolean(device.connection);
     const items = titles.map(title => ({ id: crypto.randomUUID(), title, photo: '' }));
-    if (await changeItems('/items', 'POST', { items }, previous => [...previous, ...items])) field.value = '';
+    const result = await changeItems('/items', 'POST', { items }, previous => [...previous, ...items]);
+    if (!result) {
+        status.textContent = 'Δεν επιβεβαιώθηκε η αποθήκευση. Το κείμενό σου έμεινε στο πεδίο.';
+        return;
+    }
+    const added = shared ? result.added : items.length;
+    if (!Number.isInteger(added) || added < 0 || added > items.length) {
+        status.textContent = 'Δεν επιβεβαιώθηκε ποια προϊόντα αποθηκεύτηκαν. Έλεγξε τη λίστα πριν ξαναδοκιμάσεις.';
+        return;
+    }
+    // The existing worker uses ordered inserts with a list-cap check per item.
+    field.value = remainingShoppingDraft(submitted, field.value, titles, added);
+    if (added < items.length) {
+        status.textContent = 'Αποθηκεύτηκαν ' + added + ' από ' + items.length +
+            '. Τα υπόλοιπα έμειναν στο πεδίο. Η κοινή λίστα χωρά έως 100 προϊόντα.';
+    }
 };
 
 $('#products').onclick = event => {
