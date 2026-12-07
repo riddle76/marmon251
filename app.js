@@ -200,18 +200,22 @@ function updateAppBadge() {
     }
 }
 
-function saveTasks() {
+function saveTasks(nextTasks = tasks) {
     try {
-        localStorage.setItem('ios_tasks', JSON.stringify(tasks));
-        updateAppBadge();
-        updateDaySummary();
+        localStorage.setItem('ios_tasks', JSON.stringify(nextTasks));
     } catch (e) {
-        if (e.name === 'QuotaExceededError' || e.message.toLowerCase().includes('quota')) {
-            alert('Σφάλμα: Η μνήμη γέμισε! Η φωτογραφία είναι πολύ μεγάλη ή έχετε πάρα πολλές σημειώσεις. Αδυναμία αποθήκευσης.');
+        if (e?.name === 'QuotaExceededError' || String(e?.message).toLowerCase().includes('quota')) {
+            alert('Η αποθήκευση απέτυχε γιατί γέμισε ο χώρος. Δοκίμασε με μικρότερες φωτογραφίες ή ελευθέρωσε χώρο.');
         } else {
             console.error(e);
+            alert('Δεν έγινε αποθήκευση. Έλεγξε ότι ο browser επιτρέπει τοπική αποθήκευση και δοκίμασε ξανά.');
         }
+        return false;
     }
+    tasks = nextTasks;
+    updateAppBadge();
+    updateDaySummary();
+    return true;
 }
 
 // Day Summary Widget
@@ -1234,8 +1238,7 @@ if (btnExport && btnImport) {
                 const imported = JSON.parse(ev.target.result);
                 if (Array.isArray(imported)) {
                     if(confirm(`Βρέθηκαν ${imported.length} σημειώσεις. Είστε σίγουρος ότι θέλετε να αντικαταστήσετε τις υπάρχουσες;`)) {
-                        tasks = imported;
-                        saveTasks();
+                        if (!saveTasks(imported)) return;
                         renderTasks();
                         alert('Η εισαγωγή έγινε με επιτυχία!');
                     }

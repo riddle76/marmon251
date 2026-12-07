@@ -287,7 +287,8 @@ function renderLeave() {
         button('new-leave', '+ Προσθήκη άδειας', 'class="primary wide"') +
         (entries.map(item => '<article class="card"><strong>' + safe(item.title) + '</strong><p>' +
             item.leaveDates.filter(day => day.startsWith(selectedYear + '-')).map(prettyDate).join(', ') +
-            '</p>' + button('remove-leave', 'Διαγραφή', 'data-id="' + safe(item.id) + '"') + '</article>').join('') ||
+            '</p>' + (validPhoto(item.photo) ? '<details><summary>Συνημμένη φωτογραφία</summary><img class="appointment-photo" src="' +
+                safe(item.photo) + '" alt="Φωτογραφία άδειας" loading="lazy"></details>' : '') + button('remove-leave', 'Διαγραφή', 'data-id="' + safe(item.id) + '"') + '</article>').join('') ||
             '<p class="muted">Δεν υπάρχουν καταχωρίσεις γι’ αυτό το έτος.</p>');
 }
 
@@ -663,7 +664,8 @@ function legacyBackup(records) {
     records.forEach(item => {
         const id = crypto.randomUUID();
         if (item.category === 'leaves' && Array.isArray(item.leaveDates) && uniqueLeaveDates(item.leaveDates).length) {
-            result.leaves.push({ id, title: item.title, category: 'leaves', leaveDates: uniqueLeaveDates(item.leaveDates) });
+            result.leaves.push({ id, title: item.title, category: 'leaves', leaveDates: uniqueLeaveDates(item.leaveDates),
+                ...(validPhoto(item.image) ? { photo: item.image } : {}) });
         } else if (item.category === 'doctors' && typeof item.datetime === 'string' && !Number.isNaN(+new Date(item.datetime))) {
             result.appointments.push({ id, title: item.title, datetime: item.datetime, comments: item.comments || '', photo: validPhoto(item.image) ? item.image : '' });
         } else {

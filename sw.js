@@ -1,8 +1,8 @@
-const CACHE_NAME = 'ios-organizer-v4.5';
+const CACHE_NAME = 'ios-organizer-v4.6';
 const ASSETS = [
   './',
   './index.html',
-  './app.js?v=4.1',
+  './app.js?v=4.2',
   './style.css?v=4.1',
   './leave-fix.js?v=2.1',
   './leave-fix.css?v=2.1',
