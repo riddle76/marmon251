@@ -14,7 +14,7 @@ Up to 10 automatic snapshots are kept on-device. Export JSON through Budget → 
 
 ## Budgeting
 
-Recurring defaults: salary €1,000 (days 5–6) and SEO €600 (days 20–26). Sidebar/top-panel edits change the recurring plan, never a confirmed receipt. Budget includes monthly cost, everyday limits, holiday/emergency goals, 12-month cash flow, delayed/reduced SEO scenarios, separate bank/cash accounts, transfers, refunds and reconciliation. Predictions depend on complete entries and are estimates. Enter each obligation once. The app never makes payments.
+Fresh installs have no personal income presets. Optional recurring amounts and payday settings stay on the device. Sidebar/top-panel edits change the recurring plan, never a confirmed receipt. Budget includes monthly cost, everyday limits, holiday/emergency goals, 12-month cash flow, delayed/reduced SEO scenarios, separate bank/cash accounts, transfers, refunds and reconciliation. Predictions depend on complete entries and are estimates. Enter each obligation once. The app never makes payments.
 
 ## Verification
 
