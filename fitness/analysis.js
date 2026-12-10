@@ -202,9 +202,12 @@ function fitShowExercise(id,sets,older,feedback){
    const earlier=older.find(r=>current&&+r.reps===+current.reps);
    comparison='Πριν: '+prev+(earlier&&+current.weight>+earlier.weight?' · Μεγαλύτερο βάρος σε ίδιες επαναλήψεις.':'');
  }
- return '<li><strong>'+safe(ex[id].name)+'</strong><br>'+safe(performed)+'<small>'+safe(comparison)+'</small>'+
+ return '<li><details class="exercise-fold"><summary><strong>'+safe(ex[id].name)+'</strong> · '+sets.length+' σετ</summary><p>'+safe(performed)+'</p><small>'+safe(comparison)+'</small>'+
  (pain?'<small>Καταγράφηκε ενόχληση. Μην αυξήσεις το φορτίο σε αυτή την κίνηση.</small>':
- feedback?.pain==='none'?'<small>Καταγράφηκε χωρίς ενόχληση.</small>':'')+'</li>';
+ feedback?.pain==='none'?'<small>Καταγράφηκε χωρίς ενόχληση.</small>':'')+'</details></li>';
+}
+function fitSessionCard(source,title,summary,body){
+ return '<details class="card fit-session"><summary><span class="session-name"><small>'+safe(source)+'</small><strong>'+safe(title)+'</strong></span><span class="session-mini">'+safe(summary)+'</span></summary><div class="session-body">'+body+'</div></details>';
 }
 function refreshFitAnalysis(){
  if(!fitAnalysisInit||!fitAnalysisOpen)return;
@@ -226,24 +229,30 @@ function refreshFitAnalysis(){
    const n=new Set([...device.map(r=>r.date),...logged.map(h=>h.date)]).size;
    const sets=logged.reduce((n,h)=>n+Object.values(h.sets).reduce((a,r)=>a+fitExerciseSets(r).length,0),0);
    html+='<div class="card"><h3>Σύνοψη περιόδου</h3>'+fitCards([['Ημέρες με καταγραφές',n],['Σετ Marmon Fit',sets],['Ενεργές θερμίδες ρολογιού',sums('activeKcal',n=>n+' kcal')],['Συνολικές θερμίδες ρολογιού',sums('totalKcal',n=>n+' kcal')],['Ζώνη «Καύση λίπους»',sums('fat',n=>n+'′')],['Διάρκεια από ρολόι',sums('durationSeconds',fitDurationLabel)]])+'<p class="hint">Τα σύνολα αφορούν μόνο τις διαθέσιμες μετρήσεις. Μία προπόνηση μπορεί να εμφανίζεται και στις δύο πηγές.</p></div>';
-   const counts=new Map();
-   for(const h of logged)for(const [id,rs] of Object.entries(h.sets)){const n=fitExerciseSets(rs).length;if(n)counts.set(id,(counts.get(id)||0)+n);}
-   if(counts.size)html+='<div class="card"><h3>Ασκήσεις της περιόδου</h3><ul class="analysis-list">'+[...counts].sort((a,b)=>b[1]-a[1]).map(([id,n])=>'<li>'+safe(ex[id].name)+' · '+n+' σετ</li>').join('')+'</ul></div>';
+
  }
+ const sessions=[];
  for(const r of device){
    const data=[['Ώρα έναρξης',r.time||'—'],['Ώρα λήξης (υπολογισμός)',fitEndTime(r.time,r.durationSeconds)],['Διάρκεια',r.durationSeconds===undefined?'—':fitDurationLabel(r.durationSeconds)],['Ενεργές θερμίδες',r.activeKcal===undefined?'—':r.activeKcal+' kcal'],['Συνολικές θερμίδες',r.totalKcal===undefined?'—':r.totalKcal+' kcal'],['Ζώνη «Καύση λίπους»',r.fat===undefined?'—':r.fat+'′'],['Μέσοι / μέγιστοι παλμοί',(r.avgHr??'—')+' / '+(r.maxHr??'—')+' bpm'],['Φόρτος Huawei',(r.load??'—')+(r.loadLabel?' · '+r.loadLabel:'')]];
    const zones=Object.entries(fitZoneLabels).filter(([id])=>id!=='fat'&&r[id]!==undefined);
-   html+='<article class="card"><span class="eyebrow">HUAWEI HEALTH · '+safe(fitDateLabel(r.date,true)+(r.time?' · '+r.time:''))+'</span><h3>'+safe(r.type||'Μέτρηση ρολογιού')+'</h3>'+fitCards(data)+
-   (zones.length?'<h4>Ζώνες παλμών</h4>'+fitCards(zones.map(([id,label])=>[label,r[id]+'′'])):'')+
-   '<p class="hint">Οι θερμίδες είναι εκτίμηση της συνεδρίας. Η ζώνη «Καύση λίπους» δεν μετρά απώλεια λίπους ούτε θερμίδες ανά άσκηση.</p><button type="button" data-edit-device="'+safe(fitDeviceKey(r))+'">Επεξεργασία μέτρησης</button></article>';
+
+   const body=fitCards(data)+(zones.length?'<h4>Ζώνες παλμών</h4>'+fitCards(zones.map(([id,label])=>[label,r[id]+'′'])):'')+
+   '<p class="hint">Οι θερμίδες είναι εκτίμηση της συνεδρίας. Η ζώνη «Καύση λίπους» δεν μετρά απώλεια λίπους ούτε θερμίδες ανά άσκηση.</p><button type="button" data-edit-device="'+safe(fitDeviceKey(r))+'">Επεξεργασία μέτρησης</button>';
+   const quick=[fitDateLabel(r.date,true),r.time,r.durationSeconds!==undefined?fitDurationLabel(r.durationSeconds):'',r.activeKcal!==undefined?r.activeKcal+' ενεργές kcal':''].filter(Boolean).join(' · ');
+   sessions.push([fitDeviceKey(r),fitSessionCard('Huawei Health',r.type||'Μέτρηση ρολογιού',quick,body)]);
  }
  for(const h of logged){
    const list=Object.entries(h.sets).filter(([,rs])=>fitExerciseSets(rs).length);
-   html+='<article class="card"><span class="eyebrow">MARMON FIT · '+safe(fitDateLabel(h.date,true))+'</span><h3>'+safe(days[h.day].title)+'</h3><ul class="analysis-list">'+list.map(([id,rs])=>{
+   const sets=list.reduce((n,[,rs])=>n+fitExerciseSets(rs).length,0);
+   const body='<ul class="analysis-list">'+list.map(([id,rs])=>{
       const before=full.filter(p=>p.date<h.date&&fitExerciseSets(p.sets[id]).length).sort((a,b)=>b.date.localeCompare(a.date))[0];
       return fitShowExercise(id,fitExerciseSets(rs),fitExerciseSets(before?.sets[id]),h.feedback?.[id]);
-   }).join('')+'</ul>'+(h.note?'<p>'+safe(h.note)+'</p>':'')+(h.followup?'<p class="hint">Επόμενη ημέρα: '+safe(h.followup)+'</p>':'')+'</article>';
+   }).join('')+'</ul>'+(h.note?'<p>'+safe(h.note)+'</p>':'')+(h.followup?'<p class="hint">Επόμενη ημέρα: '+safe(h.followup)+'</p>':'');
+   const quick=[fitDateLabel(h.date,true),sets+' σετ',h.elapsed>0?fitDurationLabel(Math.round(h.elapsed/1000)):''].filter(Boolean).join(' · ');
+   sessions.push([h.date,fitSessionCard('Marmon Fit',days[h.day].title,quick,body)]);
  }
+ sessions.sort((x,y)=>y[0].localeCompare(x[0]));
+ html+=sessions.map(([,card])=>card).join('');
  if(device.length&&!logged.length)html+='<p class="hint">Δεν υπάρχουν σετ από το Marmon Fit για αυτή την περίοδο. Από το ρολόι μόνο δεν βγαίνει σύγκριση ανά άσκηση.</p>';
  $('#analysis-results').innerHTML=html;
 }
@@ -258,24 +267,30 @@ function fitFillForm(data,{clear=false}={}){
 }
 function initFitAnalysis(){
  fitAnalysisInit=true;$('#analysis-day').value=dateKey();fitFillForm({date:dateKey()});
- const view=open=>{
-   fitAnalysisOpen=open;
-   for(const s of ['.intro','#tabs','#workout','#history'])$(s).hidden=open;
-   $('#analysis').hidden=!open;
-   for(const [id,on] of [['#fit-show-workout',!open],['#fit-show-analysis',open]]){
+
+ initFitCharts();
+ const view=page=>{
+   fitAnalysisOpen=page==='analysis';
+   for(const s of ['.intro','#tabs','#workout','#history'])$(s).hidden=page!=='workout';
+   $('#analysis').hidden=page!=='analysis';
+   $('#fit-charts').hidden=page!=='charts';
+   for(const [id,on] of [['#fit-show-workout',page==='workout'],['#fit-show-analysis',page==='analysis'],['#fit-show-charts',page==='charts']]){
      $(id).classList.toggle('active',on);$(id).setAttribute('aria-pressed',String(on));
    }
-   refreshFitAnalysis();
+   if(page==='analysis')refreshFitAnalysis();
+   if(page==='charts')renderFitCharts();
  };
- const fromAddress=()=>view(location.hash==='#analysis');
- const go=open=>{
+ const current=()=>location.hash==='#analysis'?'analysis':location.hash==='#charts'?'charts':'workout';
+ const fromAddress=()=>view(current());
+ const go=page=>{
    try{
-     if(open!==(location.hash==='#analysis'))history.pushState(null,'',open?'#analysis':location.pathname+location.search);
+     if(page!==current())history.pushState(null,'',page==='workout'?location.pathname+location.search:'#'+page);
    }catch{}
-   view(open);
+   view(page);
  };
- $('#fit-show-workout').onclick=()=>go(false);
- $('#fit-show-analysis').onclick=()=>go(true);
+ $('#fit-show-workout').onclick=()=>go('workout');
+ $('#fit-show-analysis').onclick=()=>go('analysis');
+ $('#fit-show-charts').onclick=()=>go('charts');
  window.addEventListener('popstate',fromAddress);
  window.addEventListener('hashchange',fromAddress);
  fromAddress();
