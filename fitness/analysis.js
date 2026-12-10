@@ -152,8 +152,18 @@ function initFitAnalysis(){
    }
    refreshFitAnalysis();
  };
- $('#fit-show-workout').onclick=()=>view(false);
- $('#fit-show-analysis').onclick=()=>view(true);
+ const fromAddress=()=>view(location.hash==='#analysis');
+ const go=open=>{
+   try{
+     if(open!==(location.hash==='#analysis'))history.pushState(null,'',open?'#analysis':location.pathname+location.search);
+   }catch{}
+   view(open);
+ };
+ $('#fit-show-workout').onclick=()=>go(false);
+ $('#fit-show-analysis').onclick=()=>go(true);
+ window.addEventListener('popstate',fromAddress);
+ window.addEventListener('hashchange',fromAddress);
+ fromAddress();
  $('#analysis-period').onchange=e=>{fitAnalysisPeriod=e.target.value;refreshFitAnalysis()};
  const choose=d=>{if(fitValidDay(d)){ $('#analysis-day').value=d;fitForm().elements.namedItem('date').value=d;refreshFitAnalysis();}};
  $('#analysis-day').onchange=e=>choose(e.target.value);
