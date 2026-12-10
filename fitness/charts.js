@@ -55,6 +55,45 @@ function renderFitExerciseChart(data,id){
  safe(p.sets.map(r=>(+r.weight>0?r.weight+' kg × ':'')+r.reps+' επαναλ.').join(' · '))+'</small>'+
  (p.pain&&p.pain!=='none'?'<small>Καταγράφηκε ενόχληση σε αυτή την άσκηση.</small>':p.pain==='none'?'<small>Χωρίς καταγεγραμμένη ενόχληση.</small>':'')+'</li>').join('')+'</ul>';
 }
+function fitDetailedReadings(rows){
+ if(!rows.length)return '';
+ const fmt=(r,k,unit)=>Number.isFinite(r[k])?r[k]+unit:'—';
+ const entries=[...rows].sort((a,b)=>fitDeviceKey(b).localeCompare(fitDeviceKey(a)));
+ const items=entries.map(r=>{
+   const metrics=[
+     ['Διάρκεια',r.durationSeconds===undefined?'—':fitDurationLabel(r.durationSeconds)],
+     ['Ενεργές θερμίδες',fmt(r,'activeKcal',' kcal')],['Συνολικές θερμίδες',fmt(r,'totalKcal',' kcal')],
+     ['Μέσοι παλμοί',fmt(r,'avgHr',' bpm')],['Μέγιστοι παλμοί',fmt(r,'maxHr',' bpm')],
+     ['Ζώνη «Καύση λίπους»',fmt(r,'fat','′')]
+   ];
+   return '<li><strong>'+safe([fitDateLabel(r.date,true),r.time,r.type].filter(Boolean).join(' · '))+'</strong>'+fitCards(metrics)+'</li>';
+ });
+ return '<details class="card chart-extra"><summary><strong>Μετρήσεις Huawei ανά προπόνηση</strong> · '+rows.length+'</summary>'+
+ '<p class="hint">Η παύλα σημαίνει ότι το ρολόι δεν έχει διαθέσιμη μέτρηση.</p><ul class="chart-note-list">'+items.join('')+'</ul></details>';
+}
+function fitChartComparison(data,period){
+ const previousDay=fitDayObj(data.start);
+ previousDay.setDate(previousDay.getDate()-1);
+ const prev=fitPeriodData(dateKey(previousDay),period);
+ const label=p=>fitDateLabel(p.start,true)+' – '+fitDateLabel(p.end,true);
+ const days=p=>new Set([...p.device,...p.logged].map(r=>r.date)).size;
+ const sets=p=>p.logged.reduce((n,h)=>n+Object.values(h.sets).reduce((k,rs)=>k+fitExerciseSets(rs).length,0),0);
+ const total=(p,k,format)=>{
+   const known=p.device.filter(r=>Number.isFinite(r[k]));
+   return known.length?format(known.reduce((n,r)=>n+r[k],0))+' ('+known.length+'/'+p.device.length+')':'—';
+ };
+ const values=[
+   ['Ημέρες με καταγραφές',days(data),days(prev)],
+   ['Ολοκληρωμένα σετ Marmon Fit',data.logged.length?sets(data):'—',prev.logged.length?sets(prev):'—'],
+   ['Ενεργές θερμίδες Huawei',total(data,'activeKcal',n=>n+' kcal'),total(prev,'activeKcal',n=>n+' kcal')],
+   ['Διάρκεια Huawei',total(data,'durationSeconds',fitDurationLabel),total(prev,'durationSeconds',fitDurationLabel)]
+ ];
+ if(!days(data)&&!days(prev))return '';
+ return '<details class="card chart-extra"><summary><strong>Σύγκριση με '+(period==='month'?'τον προηγούμενο μήνα':'την προηγούμενη εβδομάδα')+'</strong></summary>'+
+ '<p class="hint">Ακολουθούν μόνο οι αποθηκευμένες μετρήσεις. Μια περίοδος που δεν έχει ολοκληρωθεί μπορεί να έχει λιγότερες καταγραφές. Στην παρένθεση φαίνεται πόσες μετρήσεις είχαν τιμή.</p>'+
+ '<table class="chart-compare"><thead><tr><th scope="col">Μέτρηση</th><th scope="col">'+safe(label(data))+'</th><th scope="col">'+safe(label(prev))+'</th></tr></thead><tbody>'+
+ values.map(([name,now,then])=>'<tr><th scope="row">'+safe(name)+'</th><td>'+safe(now)+'</td><td>'+safe(then)+'</td></tr>').join('')+'</tbody></table></details>';
+}
 function renderFitCharts(){
  const formDate=$('#chart-date'), period=$('#chart-period').value==='month'?'month':'week';
  const selected=fitValidDay(formDate.value)?formDate.value:dateKey();
@@ -69,7 +108,8 @@ function renderFitCharts(){
  $('#chart-trends').innerHTML='<div class="card"><h3>Σύνολο περιόδου</h3>'+fitCards([['Ημέρες με καταγραφές',days],['Ολοκληρωμένα σετ',sets],['Ενεργές θερμίδες Huawei',coverage('activeKcal',n=>n+' kcal')],['Συνολικές θερμίδες Huawei',coverage('totalKcal',n=>n+' kcal')],['Διάρκεια Huawei',coverage('durationSeconds',fitDurationLabel)],['Ζώνη «Καύση λίπους» Huawei',coverage('fat',n=>n+'′')]])+
  '<p class="hint">Οι θερμίδες είναι εκτίμηση. Τα λεπτά ζώνης παλμών δεν μετρούν λίπος που έχασες. Κενή μπάρα σημαίνει ότι δεν υπάρχει μέτρηση, όχι ότι δεν γυμνάστηκες.</p></div>'+
  fitBarChart('Ενεργές θερμίδες ανά ημέρα','HUAWEI HEALTH',fitChartDayValues(data.days,data.device,'activeKcal'),n=>n+' kcal')+
- fitBarChart('Διάρκεια προπόνησης ανά ημέρα','HUAWEI HEALTH',fitChartDayValues(data.days,data.device,'durationSeconds'),fitDurationLabel,'chart-time');
+ fitBarChart('Διάρκεια προπόνησης ανά ημέρα','HUAWEI HEALTH',fitChartDayValues(data.days,data.device,'durationSeconds'),fitDurationLabel,'chart-time')+
+ fitChartComparison(data,period)+fitDetailedReadings(data.device);
  const muscle=new Map(), exercised=new Set();
  for(const h of data.logged)for(const [id,rs] of Object.entries(h.sets)){
    const n=fitExerciseSets(rs).length;

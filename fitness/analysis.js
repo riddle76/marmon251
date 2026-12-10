@@ -206,6 +206,42 @@ function fitShowExercise(id,sets,older,feedback){
  (pain?'<small>Καταγράφηκε ενόχληση. Μην αυξήσεις το φορτίο σε αυτή την κίνηση.</small>':
  feedback?.pain==='none'?'<small>Καταγράφηκε χωρίς ενόχληση.</small>':'')+'</details></li>';
 }
+function fitDeleteButton(source,key){
+ return '<button type="button" class="fit-delete" data-delete-'+source+'="'+safe(key)+'">Διαγραφή προπόνησης</button>';
+}
+function fitLastFromHistory(history){
+ const last={};
+ for(const h of history)for(const [id,rs] of Object.entries(h.sets)){
+   if(fitExerciseSets(rs).length)last[id]=rs.map(r=>({weight:r.weight,setup:h.feedback?.[id]?.setup||''}));
+ }
+ return last;
+}
+function fitDeleteSession(source,key){
+ const isDevice=source==='device', rows=isDevice?(db.device||[]):db.history;
+ const index=isDevice?rows.findIndex(r=>fitDeviceKey(r)===key):Number(key);
+ const entry=key!==''&&Number.isInteger(index)?rows[index]:null;
+ if(!entry||blocked)return false;
+ const title=isDevice?(entry.type||'Μέτρηση ρολογιού'):days[entry.day].title;
+ const date=fitDateLabel(entry.date)+(entry.time?' στις '+entry.time:'');
+ if(!confirm('Να διαγραφεί μόνο αυτή η καταγραφή;\n\n'+title+' · '+date+'\n'+(isDevice?'Huawei Health':'Marmon Fit')+'\n\nΟι υπόλοιπες καταγραφές δεν θα αλλάξουν.'))return false;
+ if(!snapshot(true)){
+   toast('Δεν έγινε διαγραφή. Δεν μπόρεσε να δημιουργηθεί τοπικό αντίγραφο.');
+   return false;
+ }
+ const current=db;
+ const remaining=rows.filter((_,i)=>i!==index);
+ const next=isDevice?{...db,device:remaining}:{...db,history:remaining,last:fitLastFromHistory(remaining)};
+ if(!isDevice&&!remaining.some(h=>h.id===entry.id)){
+   next.drafts={...db.drafts};
+   for(const [k,d] of Object.entries(next.drafts))if(d.savedId===entry.id){
+     const {savedId,...draftData}=d;
+     next.drafts[k]=draftData;
+   }
+ }
+ db=next;
+ if(!save()){db=current;toast('Η διαγραφή δεν αποθηκεύτηκε. Δεν άλλαξε καμία καταγραφή.');return false;}
+ return true;
+}
 function fitSessionCard(source,title,summary,body){
  return '<details class="card fit-session"><summary><span class="session-name"><small>'+safe(source)+'</small><strong>'+safe(title)+'</strong></span><span class="session-mini">'+safe(summary)+'</span></summary><div class="session-body">'+body+'</div></details>';
 }
@@ -239,7 +275,7 @@ function refreshFitAnalysis(){
    const zones=Object.entries(fitZoneLabels).filter(([id])=>id!=='fat'&&r[id]!==undefined);
 
    const body=fitCards(data)+(zones.length?'<h4>Ζώνες παλμών</h4>'+fitCards(zones.map(([id,label])=>[label,r[id]+'′'])):'')+
-   '<p class="hint">Οι θερμίδες είναι εκτίμηση της συνεδρίας. Η ζώνη «Καύση λίπους» δεν μετρά απώλεια λίπους ούτε θερμίδες ανά άσκηση.</p><button type="button" data-edit-device="'+safe(fitDeviceKey(r))+'">Επεξεργασία μέτρησης</button>';
+   '<p class="hint">Οι θερμίδες είναι εκτίμηση της συνεδρίας. Η ζώνη «Καύση λίπους» δεν μετρά απώλεια λίπους ούτε θερμίδες ανά άσκηση.</p><button type="button" data-edit-device="'+safe(fitDeviceKey(r))+'">Επεξεργασία μέτρησης</button>'+fitDeleteButton('device',fitDeviceKey(r));
    const quick=[fitDateLabel(r.date,true),r.time,r.durationSeconds!==undefined?fitDurationLabel(r.durationSeconds):'',r.activeKcal!==undefined?r.activeKcal+' ενεργές kcal':''].filter(Boolean).join(' · ');
    sessions.push([fitDeviceKey(r),fitSessionCard('Huawei Health',r.type||'Μέτρηση ρολογιού',quick,body)]);
  }
@@ -251,7 +287,7 @@ function refreshFitAnalysis(){
       return fitShowExercise(id,fitExerciseSets(rs),fitExerciseSets(before?.sets[id]),h.feedback?.[id]);
    }).join('')+'</ul>'+(h.note?'<p>'+safe(h.note)+'</p>':'')+(h.followup?'<p class="hint">Επόμενη ημέρα: '+safe(h.followup)+'</p>':'');
    const quick=[fitDateLabel(h.date,true),sets+' σετ',h.elapsed>0?fitDurationLabel(Math.round(h.elapsed/1000)):''].filter(Boolean).join(' · ');
-   sessions.push([h.date,fitSessionCard('Marmon Fit',days[h.day].title,quick,body)]);
+   sessions.push([h.date,fitSessionCard('Marmon Fit',days[h.day].title,quick,body+fitDeleteButton('history',full.indexOf(h)))]);
  }
  sessions.sort((x,y)=>y[0].localeCompare(x[0]));
  html+=sessions.map(([,card])=>card).join('');
@@ -302,11 +338,25 @@ function initFitAnalysis(){
  const choose=d=>{if(fitValidDay(d)){ $('#analysis-day').value=d;fitForm().elements.namedItem('date').value=d;refreshFitAnalysis();}};
  $('#analysis-day').onchange=e=>choose(e.target.value);
  $('#analysis-days').onchange=e=>choose(e.target.value);
+ let editingDeviceKey=null;
  $('#analysis-results').onclick=e=>{
+   const del=e.target.closest('[data-delete-device],[data-delete-history]');
+   if(del){
+     const deviceKey=del.dataset.deleteDevice, isDevice=deviceKey!==undefined;
+     if(!fitDeleteSession(isDevice?'device':'history',isDevice?deviceKey:del.dataset.deleteHistory))return;
+     if(isDevice&&editingDeviceKey===deviceKey){
+       editingDeviceKey=null;resetPhotos();
+       fitFillForm({date:dateKey()},{clear:true});$('#analysis-details').open=false;fitMessage('');
+     }
+     render();
+     $('#analysis-period').focus({preventScroll:true});
+     toast('Η καταγραφή διαγράφηκε. Κρατήθηκε τοπικό αντίγραφο πριν τη διαγραφή.');
+     return;
+   }
    const key=e.target.closest('[data-edit-device]')?.dataset.editDevice;
    if(!key)return;
    const r=(db.device||[]).find(x=>fitDeviceKey(x)===key);
-   if(r){fitFillForm(r,{clear:true});$('#analysis-details').open=true;fitMessage('Επεξεργασία μέτρησης. Έλεγξε και αποθήκευσε.');$('#analysis-details').scrollIntoView();}
+   if(r){editingDeviceKey=key;fitFillForm(r,{clear:true});$('#analysis-details').open=true;fitMessage('Επεξεργασία μέτρησης. Έλεγξε και αποθήκευσε.');$('#analysis-details').scrollIntoView();}
  };
 
 
@@ -398,7 +448,7 @@ function initFitAnalysis(){
    if(rest.length!==(prior||[]).length&&!confirm('Να ενημερωθεί η μέτρηση Huawei με την ίδια ημερομηνία και ώρα; Τα σετ δεν αλλάζουν.'))return;
    db.device=[...rest,r];
    if(!save()){if(prior===undefined)delete db.device;else db.device=prior;fitMessage('Η μέτρηση δεν αποθηκεύτηκε.');return;}
-   resetPhotos();fitFillForm({date:r.date},{clear:true});
+   editingDeviceKey=null;resetPhotos();fitFillForm({date:r.date},{clear:true});
    $('#analysis-day').value=r.date;refreshFitAnalysis();fitMessage('Η μέτρηση αποθηκεύτηκε σε αυτή τη συσκευή.');
    $('#analysis-results').scrollIntoView({block:'start'});
  };
