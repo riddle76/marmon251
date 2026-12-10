@@ -23,6 +23,16 @@ function fitDurationLabel(s){
  const m=Math.floor(s/60),sec=s%60;
  return m+'′'+String(sec).padStart(2,'0')+'″';
 }
+function fitEndTime(time,seconds){
+ if(!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time||'')||!Number.isInteger(seconds)||seconds<=0||seconds>86400)return '—';
+ const [h,m]=time.split(':').map(Number);
+ const minutes=h*60+m+Math.round(seconds/60), wrap=minutes%1440;
+ return '≈ '+String(Math.floor(wrap/60)).padStart(2,'0')+':'+String(wrap%60).padStart(2,'0')+(minutes>=1440?' (+1 ημέρα)':'');
+}
+function refreshFitEndPreview(){
+ const f=fitForm().elements;
+ $('#analysis-end-time').value=fitEndTime(f.namedItem('time').value,readFitDuration(f.namedItem('durationSeconds').value.trim()));
+}
 function readFitDuration(value){
  if(!/^\d{1,4}:[0-5]\d(?::[0-5]\d)?$/.test(value))return NaN;
  return value.split(':').reduce((n,k)=>n*60+Number(k),0);
@@ -103,9 +113,18 @@ function parseFitPhoto(photo){
    r.loadLabel=/^(χαμηλ|low)/.test(label)?'Χαμηλός':/^(μετρι|moderate)/.test(label)?'Μέτριος':'Υψηλός';
  }
  put('totalKcal',near(/συνολικες θερμιδες|total calories|συνολο/,/^(?:συνολικες θερμιδες |total calories |συνολο )?(\d{1,5})\s*kcal$/u,{maxY:.14,maxX:.22}));
- if(r.totalKcal===undefined&&r.date&&r.activeKcal!==undefined&&/εχετε ηδη καταναλωσει/.test(simplify(text))){
-   const hit=near(/\d{1,2} +[α-ω]+\.? +\d{4}/u,/^(\d{2,5})(?:\s*kcal|\s*\.{2,})$/u,{maxY:.17,maxX:.17,minConfidence:65});
-   if(hit&&+hit.match[1]>=r.activeKcal)put('totalKcal',hit);
+ if(r.totalKcal===undefined&&r.activeKcal!==undefined){
+   const active=lines.find(l=>/ενεργες θερμιδες|active calories/.test(l.t));
+   const dateLine=lines.find(l=>/\b\d{1,2} +(?:ιαν|φεβ|μαρ|απρ|μαι|ιουν|ιουλ|αυγ|σεπ|οκτ|νοε|δεκ)[α-ω]*\.? +\d{4}\b/u.test(l.t));
+   if(active){
+     const boundary=lines.filter(l=>l.b.y0<active.b.y0&&/εχετε ηδη|καταναλωσει|this week|^μετρηση$|^measurement$/.test(l.t)).reduce((y,l)=>Math.min(y,l.b.y0),active.b.y0);
+     const low=dateLine?dateLine.b.y1+.01*width:Math.max(.34*width,active.b.y0-.78*width);
+     const top=lines.filter(l=>l.b.y0>=low&&l.b.y1<boundary&&l.c>=55&&l.b.y1-l.b.y0>=.04*width).map(l=>{
+        const match=l.t.match(/^(\d{2,5})(?: *[.·,]{2,}| *[kκ][cс][aαа][lι1])?$/u);
+        return match&&+match[1]>=r.activeKcal&&+match[1]<=20000?{match,rank:l.b.y1-l.b.y0}:null;
+     }).filter(Boolean).sort((x,y)=>y.rank-x.rank);
+     if(top.length===1||top.length>1&&top[0].rank>1.3*top[1].rank)put('totalKcal',top[0]);
+   }
  }
  for(const [key,label] of Object.entries({warm:/ζεσταμα|warm.up/,fat:/καυση λιπους|fat.burning/,aerobic:/(?<!αν)αεροβια|(?<!an)aerobic/,anaerobic:/αναεροβια|ανερ\.?|anaerobic/,extreme:/ακραια|extreme/})){
    const hit=near(label,/^(\d{1,3})\s*(?:λεπτ?\.?|min\.?)$/u,{below:false,maxY:.027,maxX:.66,minConfidence:50});
@@ -180,14 +199,14 @@ function refreshFitAnalysis(){
    const sums=(key,format)=>{const vals=device.filter(r=>r[key]!==undefined);return vals.length?format(vals.reduce((n,r)=>n+r[key],0))+' ('+vals.length+'/'+device.length+' μετρήσεις)':'—';};
    const n=new Set([...device.map(r=>r.date),...logged.map(h=>h.date)]).size;
    const sets=logged.reduce((n,h)=>n+Object.values(h.sets).reduce((a,r)=>a+fitExerciseSets(r).length,0),0);
-   html+='<div class="card"><h3>Σύνοψη περιόδου</h3>'+fitCards([['Ημέρες με καταγραφές',n],['Σετ Marmon Fit',sets],['Ενεργές θερμίδες ρολογιού',sums('activeKcal',n=>n+' kcal')],['Διάρκεια από ρολόι',sums('durationSeconds',fitDurationLabel)]])+'<p class="hint">Τα σύνολα αφορούν μόνο τις διαθέσιμες μετρήσεις. Μία προπόνηση μπορεί να εμφανίζεται και στις δύο πηγές.</p></div>';
+   html+='<div class="card"><h3>Σύνοψη περιόδου</h3>'+fitCards([['Ημέρες με καταγραφές',n],['Σετ Marmon Fit',sets],['Ενεργές θερμίδες ρολογιού',sums('activeKcal',n=>n+' kcal')],['Συνολικές θερμίδες ρολογιού',sums('totalKcal',n=>n+' kcal')],['Ζώνη «Καύση λίπους»',sums('fat',n=>n+'′')],['Διάρκεια από ρολόι',sums('durationSeconds',fitDurationLabel)]])+'<p class="hint">Τα σύνολα αφορούν μόνο τις διαθέσιμες μετρήσεις. Μία προπόνηση μπορεί να εμφανίζεται και στις δύο πηγές.</p></div>';
    const counts=new Map();
    for(const h of logged)for(const [id,rs] of Object.entries(h.sets)){const n=fitExerciseSets(rs).length;if(n)counts.set(id,(counts.get(id)||0)+n);}
    if(counts.size)html+='<div class="card"><h3>Ασκήσεις της περιόδου</h3><ul class="analysis-list">'+[...counts].sort((a,b)=>b[1]-a[1]).map(([id,n])=>'<li>'+safe(ex[id].name)+' · '+n+' σετ</li>').join('')+'</ul></div>';
  }
  for(const r of device){
-   const data=[['Διάρκεια',r.durationSeconds===undefined?'—':fitDurationLabel(r.durationSeconds)],['Ενεργές θερμίδες',r.activeKcal===undefined?'—':r.activeKcal+' kcal'],['Συνολικές θερμίδες',r.totalKcal===undefined?'—':r.totalKcal+' kcal'],['Μέσοι / μέγιστοι παλμοί',(r.avgHr??'—')+' / '+(r.maxHr??'—')+' bpm'],['Φόρτος Huawei',(r.load??'—')+(r.loadLabel?' · '+r.loadLabel:'')]];
-   const zones=Object.entries(fitZoneLabels).filter(([id])=>r[id]!==undefined);
+   const data=[['Ώρα έναρξης',r.time||'—'],['Ώρα λήξης (υπολογισμός)',fitEndTime(r.time,r.durationSeconds)],['Διάρκεια',r.durationSeconds===undefined?'—':fitDurationLabel(r.durationSeconds)],['Ενεργές θερμίδες',r.activeKcal===undefined?'—':r.activeKcal+' kcal'],['Συνολικές θερμίδες',r.totalKcal===undefined?'—':r.totalKcal+' kcal'],['Ζώνη «Καύση λίπους»',r.fat===undefined?'—':r.fat+'′'],['Μέσοι / μέγιστοι παλμοί',(r.avgHr??'—')+' / '+(r.maxHr??'—')+' bpm'],['Φόρτος Huawei',(r.load??'—')+(r.loadLabel?' · '+r.loadLabel:'')]];
+   const zones=Object.entries(fitZoneLabels).filter(([id])=>id!=='fat'&&r[id]!==undefined);
    html+='<article class="card"><span class="eyebrow">HUAWEI HEALTH · '+safe(fitDateLabel(r.date,true)+(r.time?' · '+r.time:''))+'</span><h3>'+safe(r.type||'Μέτρηση ρολογιού')+'</h3>'+fitCards(data)+
    (zones.length?'<h4>Ζώνες παλμών</h4>'+fitCards(zones.map(([id,label])=>[label,r[id]+'′'])):'')+
    '<p class="hint">Οι θερμίδες είναι εκτίμηση της συνεδρίας. Η ζώνη «Καύση λίπους» δεν μετρά απώλεια λίπους ούτε θερμίδες ανά άσκηση.</p><button type="button" data-edit-device="'+safe(fitDeviceKey(r))+'">Επεξεργασία μέτρησης</button></article>';
@@ -209,6 +228,7 @@ function fitFillForm(data,{clear=false}={}){
    const input=form.elements.namedItem(key);
    if(input)input.value=key==='durationSeconds'?Math.floor(val/60)+':'+String(val%60).padStart(2,'0'):val;
  }
+ refreshFitEndPreview();
 }
 function initFitAnalysis(){
  fitAnalysisInit=true;$('#analysis-day').value=dateKey();fitFillForm({date:dateKey()});
@@ -245,7 +265,7 @@ function initFitAnalysis(){
  };
 
  let formChange=0, photoRun=0, analyzing=false;
- fitForm().addEventListener('input',e=>{if(e.target.name)formChange++;});
+ fitForm().addEventListener('input',e=>{if(e.target.name)formChange++;if(['time','durationSeconds'].includes(e.target.name))refreshFitEndPreview();});
  $('#analysis-results').addEventListener('click',e=>{if(e.target.closest('[data-edit-device]'))formChange++;});
  $('#analysis-import').addEventListener('change',()=>{formChange++;});
  for(const id of ['#analysis-day','#analysis-days'])$(id).addEventListener('change',()=>{formChange++;});
@@ -271,7 +291,7 @@ function initFitAnalysis(){
      if(!count){status('Δεν διαβάστηκαν αριθμοί. Δοκίμασε καθαρό screenshot από τις λεπτομέρειες της προπόνησης.');return;}
      for(const k of [...Object.keys(fitDeviceMetrics),'date','time','type','loadLabel'])fitForm().elements.namedItem(k).value='';
      fitFillForm(r);
-     status('Βρέθηκαν '+count+' μετρήσεις. '+(r.date?'Έλεγξε την ημερομηνία και τους αριθμούς.':'Διάλεξε ημερομηνία, δεν φαινόταν καθαρά.')+(merged.conflict?' Κάποιες ενδείξεις διέφεραν και έμειναν κενές.':'')+' Πάτησε «Αποθήκευση μέτρησης».');
+     status('Βρέθηκαν '+count+' μετρήσεις. '+(r.date?'Έλεγξε την ημερομηνία και τους αριθμούς.':'Διάλεξε ημερομηνία, δεν φαινόταν καθαρά.')+(merged.conflict?' Κάποιες ενδείξεις διέφεραν και έμειναν κενές.':'')+(r.totalKcal===undefined?' Για συνολικές θερμίδες, βάλε το screenshot «Λεπτομέρειες» μαζί με τα «Διαγράμματα» ή γράψε τες στο πεδίο.':'')+(r.fat===undefined?' Για τα λεπτά της ζώνης, χρησιμοποίησε τα «Διαγράμματα» ή γράψε τα στο πεδίο.':'')+' Πάτησε «Αποθήκευση μέτρησης».');
    }catch{
      if(run===photoRun)status('Δεν ολοκληρώθηκε η ανάγνωση. Δοκίμασε ξανά με ίντερνετ και καθαρό screenshot. Δεν αποθηκεύτηκε τίποτα.');
    }finally{if(run===photoRun){analyzing=false;submit.disabled=false;}}
