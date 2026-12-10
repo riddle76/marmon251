@@ -102,7 +102,29 @@ function parseFitPhoto(photo){
    const val=fn(hit.match[1]),limits=fitDeviceMetrics[key];
    if(Number.isInteger(val)&&val>=limits[0]&&val<=limits[1])r[key]=val;
  };
- put('activeKcal',near(/ενεργες θερμιδες|active calories/,/^(?:ενεργες θερμιδες |active calories )?(\d{1,5})\s*kcal$/u,{maxY:.13,maxX:.22}));
+
+ const kcalMark='[kκ][cс][aαа][liι1|]';
+ const activeMark='(?:ενεργ[α-ω]*(?:\\s+θερμ[α-ω.]*)?|active\\s+calories)';
+ const fatMark='(?:καυ[σc][ηn]\\s+λιπ[α-ω.]*|fat[ .-]burning)';
+ const fatLabel=new RegExp(fatMark,'u');
+ put('activeKcal',near(new RegExp('^'+activeMark+'(?:\\s|$)','u'),new RegExp('^(?:'+activeMark+'[ :·]+)?(\\d{1,5})\\s*'+kcalMark+'$','u'),{maxY:.13,maxX:.22}));
+ function recoverLit(label,unit,max){
+   const rows=text.split('\n').map(simplify).filter(Boolean);
+   const hits=new Set();
+   const same=new RegExp('^'+label+'[ :·]*(\\d{1,5})\\s*'+unit+'$','u');
+   const reverse=new RegExp('^(\\d{1,5})\\s*'+unit+'[ :·]+'+label+'$','u');
+   const single=new RegExp('^'+label+'[ :]?$','u'), val=new RegExp('^(\\d{1,5})\\s*'+unit+'$','u');
+   rows.forEach((s,i)=>{
+     const hit=s.match(same)||s.match(reverse)||(single.test(s)&&rows[i+1]?.match(val));
+     if(hit&&+hit[1]<=max)hits.add(+hit[1]);
+   });
+   return hits.size===1?[...hits][0]:undefined;
+ }
+ if(r.activeKcal===undefined){
+   const v=recoverLit(activeMark,kcalMark,20000);
+   if(v!==undefined)r.activeKcal=v;
+ }
+
  put('durationSeconds',near(/διαρκεια|duration/,/^(?:διαρκεια |duration )?(\d{1,4}:[0-5]\d(?::[0-5]\d)?)$/u,{maxY:.13,maxX:.22}),readFitDuration);
  put('avgHr',near(/μεσ[οη][ςι] (?:καρδιακο|παλμ)|average heart rate/,/^(?:μεσ[οη][ςι] .*? )?(\d{2,3})(?:\s*bpm)?$/u,{maxX:.20}));
  put('maxHr',near(/^μεγιστο(?:ς)?(?: |$)|^max(?:imum)? heart rate/,/^(?:μεγιστο(?:ς)? )?(\d{2,3})(?:\s*bpm)?$/u,{maxX:.20}));
@@ -126,13 +148,17 @@ function parseFitPhoto(photo){
      if(top.length===1||top.length>1&&top[0].rank>1.3*top[1].rank)put('totalKcal',top[0]);
    }
  }
- for(const [key,label] of Object.entries({warm:/ζεσταμα|warm.up/,fat:/καυση λιπους|fat.burning/,aerobic:/(?<!αν)αεροβια|(?<!an)aerobic/,anaerobic:/αναεροβια|ανερ\.?|anaerobic/,extreme:/ακραια|extreme/})){
+ for(const [key,label] of Object.entries({warm:/ζεσταμα|warm.up/,fat:fatLabel,aerobic:/(?<!αν)αεροβια|(?<!an)aerobic/,anaerobic:/αναεροβια|ανερ\.?|anaerobic/,extreme:/ακραια|extreme/})){
    const hit=near(label,/^(\d{1,3})\s*(?:λεπτ?\.?|min\.?)$/u,{below:false,maxY:.027,maxX:.66,minConfidence:50});
    if(hit)put(key,hit);
    else {
      const zero=near(label,/^[0oο]{1,2}\s*(?:λεπτ?\.?|min\.?|aen\.)$/u,{below:false,maxY:.019,maxX:.66,minConfidence:35});
      if(zero)r[key]=0;
    }
+ }
+ if(r.fat===undefined){
+   const v=recoverLit(fatMark,'(?:λεπτ?\\.?|min\\.?)',1440);
+   if(v!==undefined)r.fat=v;
  }
  return r;
 }
@@ -147,7 +173,7 @@ function mergeFitPhotos(texts){
  }
  if(record.activeKcal>record.totalKcal){delete record.totalKcal;ambiguous.add('totalKcal');}
  if(record.avgHr>record.maxHr){delete record.maxHr;ambiguous.add('maxHr');}
- return {record,conflict:ambiguous.size>0};
+ return {record,ambiguous:[...ambiguous]};
 }
 let fitAnalysisInit=false,fitAnalysisOpen=false,fitAnalysisPeriod='day',fitAnalysisUrls=[];
 const fitForm=()=>$('#analysis-form');
@@ -264,37 +290,73 @@ function initFitAnalysis(){
    if(r){fitFillForm(r,{clear:true});$('#analysis-details').open=true;fitMessage('Επεξεργασία μέτρησης. Έλεγξε και αποθήκευσε.');$('#analysis-details').scrollIntoView();}
  };
 
- let formChange=0, photoRun=0, analyzing=false;
- fitForm().addEventListener('input',e=>{if(e.target.name)formChange++;if(['time','durationSeconds'].includes(e.target.name))refreshFitEndPreview();});
- $('#analysis-results').addEventListener('click',e=>{if(e.target.closest('[data-edit-device]'))formChange++;});
- $('#analysis-import').addEventListener('change',()=>{formChange++;});
- for(const id of ['#analysis-day','#analysis-days'])$(id).addEventListener('change',()=>{formChange++;});
+
+ let photoRun=0, analyzing=false, photoBatch=[], photoFields={};
+ const userFields=new Set();
+ const inputPhotos=$('#analysis-images'), photoPreview=$('#analysis-images-preview'), photoClear=$('#analysis-clear-images');
+ const saveButton=fitForm().querySelector('[type=submit]');
+ fitForm().addEventListener('input',e=>{if(e.target.name)userFields.add(e.target.name);if(['time','durationSeconds'].includes(e.target.name))refreshFitEndPreview();});
+ for(const id of ['#analysis-day','#analysis-days'])$(id).addEventListener('change',()=>userFields.add('date'));
  const status=s=>{$('#analysis-photo-status').textContent=s};
- $('#analysis-images').onchange=async e=>{
-   const run=++photoRun, atStart=formChange;
-   const target=$('#analysis-images-preview'),submit=fitForm().querySelector('[type=submit]');
-   fitAnalysisUrls.forEach(u=>URL.revokeObjectURL(u));fitAnalysisUrls=[];target.replaceChildren();
-   const files=[...e.target.files].slice(0,3).filter(f=>(f.type.startsWith('image/')||/\.(png|jpe?g|webp|heic)$/i.test(f.name))&&f.size<=15000000);
+ const busy=v=>{analyzing=v;saveButton.disabled=v;inputPhotos.disabled=v;photoClear.disabled=v;};
+ const resetPhotos=(clearValues=false)=>{
+   ++photoRun;busy(false);
+   fitAnalysisUrls.forEach(u=>URL.revokeObjectURL(u));fitAnalysisUrls=[];photoPreview.replaceChildren();
+   if(clearValues)for(const k of Object.keys(photoFields))if(!userFields.has(k))fitForm().elements.namedItem(k).value='';
+   photoFields={};photoBatch=[];userFields.clear();photoClear.hidden=true;inputPhotos.value='';status('');
+   refreshFitEndPreview();
+ };
+ $('#analysis-results').addEventListener('click',e=>{if(e.target.closest('[data-edit-device]'))resetPhotos();});
+ photoClear.onclick=()=>{resetPhotos(true);status('Καθαρίστηκαν οι φωτογραφίες. Μπορείς να διαλέξεις εικόνες άλλης προπόνησης.');};
+ inputPhotos.onchange=async e=>{
+   if(analyzing)return;
+   const files=[...e.target.files].filter(f=>/^(?:image\/(?:png|jpe?g|webp|heic|heif)|)$/i.test(f.type)&&f.size<=15000000);
    e.target.value='';
-   if(!files.length){analyzing=false;submit.disabled=false;status('Διάλεξε μία ή δύο εικόνες έως 15 MB η καθεμία.');return;}
-   analyzing=true;submit.disabled=true;
-   const images=[];
-   for(const f of files){const i=document.createElement('img');i.alt='Προεπισκόπηση screenshot';i.src=URL.createObjectURL(f);fitAnalysisUrls.push(i.src);target.append(i);images.push(i);}
-   status('Προετοιμασία αυτόματης ανάγνωσης…');
+   if(!files.length){status('Διάλεξε μέχρι δύο screenshots έως 15 MB το καθένα.');return;}
+   const additions=[];
+   for(const f of files){
+     const key=[f.name,f.size,f.lastModified].join('|');
+     if(!photoBatch.some(x=>x.key===key)&&!additions.some(x=>x.key===key))additions.push({f,key});
+   }
+   if(photoBatch.length+additions.length>2){status('Έχεις ήδη εικόνες σε αυτή την προπόνηση. Για άλλη προπόνηση, πάτησε «Καθάρισμα φωτογραφιών» πρώτα.');return;}
+   const fresh=photoBatch.length===0;
+   for(const p of additions){
+     const i=document.createElement('img');i.alt='Προεπισκόπηση screenshot';i.src=URL.createObjectURL(p.f);fitAnalysisUrls.push(i.src);photoPreview.append(i);
+     photoBatch.push({key:p.key,img:i,result:null});
+   }
+   const run=++photoRun;
+   photoClear.hidden=false;busy(true);
+   status(photoBatch.length+' εικόνες στη φόρμα. Ξεκινά η αυτόματη ανάγνωση…');
    try{
-     const texts=await recognizeFitPhotos(images,s=>{if(run===photoRun)status(s);});
-     if(run!==photoRun)return;
-     if(atStart!==formChange){status('Άλλαξες τη φόρμα όσο γινόταν η ανάγνωση. Δεν πειράχτηκαν τα πεδία σου.');return;}
-     const merged=mergeFitPhotos(texts);
-     if(merged.error){status(merged.error);return;}
+     const pending=photoBatch.filter(p=>!p.result);
+     if(pending.length){
+       const scans=await recognizeFitPhotos(pending.map(p=>p.img),s=>{if(run===photoRun)status(s);});
+       if(run!==photoRun)return;
+       pending.forEach((p,i)=>{p.result=scans[i]});
+     }
+     const merged=mergeFitPhotos(photoBatch.map(p=>p.result));
+     if(merged.error){status(merged.error+' Πάτησε «Καθάρισμα φωτογραφιών» και δοκίμασε ξανά.');saveButton.disabled=true;return;}
      const r=merged.record, count=Object.keys(fitDeviceMetrics).filter(k=>r[k]!==undefined).length;
-     if(!count){status('Δεν διαβάστηκαν αριθμοί. Δοκίμασε καθαρό screenshot από τις λεπτομέρειες της προπόνησης.');return;}
-     for(const k of [...Object.keys(fitDeviceMetrics),'date','time','type','loadLabel'])fitForm().elements.namedItem(k).value='';
-     fitFillForm(r);
-     status('Βρέθηκαν '+count+' μετρήσεις. '+(r.date?'Έλεγξε την ημερομηνία και τους αριθμούς.':'Διάλεξε ημερομηνία, δεν φαινόταν καθαρά.')+(merged.conflict?' Κάποιες ενδείξεις διέφεραν και έμειναν κενές.':'')+(r.totalKcal===undefined?' Για συνολικές θερμίδες, βάλε το screenshot «Λεπτομέρειες» μαζί με τα «Διαγράμματα» ή γράψε τες στο πεδίο.':'')+(r.fat===undefined?' Για τα λεπτά της ζώνης, χρησιμοποίησε τα «Διαγράμματα» ή γράψε τα στο πεδίο.':'')+' Πάτησε «Αποθήκευση μέτρησης».');
+     if(!count){status('Δεν διαβάστηκαν αριθμοί. Δοκίμασε καθαρό screenshot ή συμπλήρωσε όσα πεδία ξέρεις.');return;}
+     for(const k of merged.ambiguous)if(!userFields.has(k)&&photoFields[k]!==undefined){
+       fitForm().elements.namedItem(k).value='';delete photoFields[k];
+     }
+     if(fresh&&!r.date&&!userFields.has('date'))fitForm().elements.namedItem('date').value='';
+     const apply=Object.fromEntries(Object.entries(r).filter(([k])=>!userFields.has(k)));
+     fitFillForm(apply);
+     Object.assign(photoFields,apply);
+     const highlights=[];
+     if(r.activeKcal!==undefined)highlights.push('ενεργές '+r.activeKcal+' kcal');
+     if(r.fat!==undefined)highlights.push('ζώνη «Καύση λίπους» '+r.fat+'′');
+     const missing=[];
+     if(r.activeKcal===undefined||r.totalKcal===undefined)missing.push('«Λεπτομέρειες» για τις θερμίδες');
+     if(r.fat===undefined)missing.push('«Διαγράμματα» για τα λεπτά της ζώνης');
+     status(photoBatch.length+' εικόνες · '+count+' μετρήσεις'+(highlights.length?': '+highlights.join(', '):'')+'. '+(missing.length?(photoBatch.length<2?'Μπορείς να προσθέσεις '+missing.join(' και ')+'. ':'Ό,τι δεν διαβάστηκε καθαρά μένει για προαιρετική συμπλήρωση. '):'')+(!r.date&&!userFields.has('date')?'Διάλεξε ημερομηνία. ':'')+(merged.ambiguous.length?'Κάποιες ενδείξεις διέφεραν. ':'')+'Έλεγξε και αποθήκευσε.');
    }catch{
-     if(run===photoRun)status('Δεν ολοκληρώθηκε η ανάγνωση. Δοκίμασε ξανά με ίντερνετ και καθαρό screenshot. Δεν αποθηκεύτηκε τίποτα.');
-   }finally{if(run===photoRun){analyzing=false;submit.disabled=false;}}
+     if(run===photoRun)status('Δεν ολοκληρώθηκε η ανάγνωση. Διάλεξε ξανά την ίδια εικόνα για νέα δοκιμή ή συμπλήρωσε όσα πεδία ξέρεις. Δεν αποθηκεύτηκε τίποτα.');
+   }finally{
+     if(run===photoRun){busy(false);if(photoBatch.length&&photoBatch.every(p=>p.result)&&mergeFitPhotos(photoBatch.map(p=>p.result)).error)saveButton.disabled=true;}
+   }
  };
  $('#analysis-import').onchange=async e=>{
    const f=e.target.files[0];if(!f)return;
@@ -302,13 +364,13 @@ function initFitAnalysis(){
      if(f.size>64000)throw Error();
      const obj=JSON.parse(await f.text());
      if(obj.format!=='marmon-fit-workout'||obj.version!==1||!validFitDeviceRecord(obj.workout))throw Error();
-     fitFillForm(obj.workout,{clear:true});fitMessage('Η μέτρηση είναι έτοιμη. Έλεγξε την ημερομηνία και πάτησε «Αποθήκευση μέτρησης».');
+     resetPhotos();fitFillForm(obj.workout,{clear:true});Object.keys(obj.workout).forEach(k=>userFields.add(k));fitMessage('Η μέτρηση είναι έτοιμη. Έλεγξε την ημερομηνία και πάτησε «Αποθήκευση μέτρησης».');
    }catch{fitMessage('Το αρχείο δεν είναι έγκυρη μέτρηση Marmon Fit. Δεν άλλαξε τίποτα.');}
    e.target.value='';
  };
  fitForm().onsubmit=e=>{
    e.preventDefault();
-   if(analyzing)return;
+   if(analyzing||saveButton.disabled)return;
    const f=new FormData(fitForm()), r={date:f.get('date'),time:f.get('time'),type:f.get('type').trim(),loadLabel:f.get('loadLabel').trim()};
    for(const k of Object.keys(fitDeviceMetrics)){const v=f.get(k).trim();if(v)r[k]=k==='durationSeconds'?readFitDuration(v):Number(v);}
    if(!validFitDeviceRecord(r)){fitMessage('Βάλε τουλάχιστον μία έγκυρη μέτρηση. Έλεγξε διάρκεια, παλμούς και ότι οι ενεργές θερμίδες δεν ξεπερνούν τις συνολικές.');return;}
@@ -317,6 +379,7 @@ function initFitAnalysis(){
    if(rest.length!==(prior||[]).length&&!confirm('Να ενημερωθεί η μέτρηση Huawei με την ίδια ημερομηνία και ώρα; Τα σετ δεν αλλάζουν.'))return;
    db.device=[...rest,r];
    if(!save()){if(prior===undefined)delete db.device;else db.device=prior;fitMessage('Η μέτρηση δεν αποθηκεύτηκε.');return;}
+   resetPhotos();fitFillForm({date:r.date},{clear:true});
    $('#analysis-day').value=r.date;fitAnalysisPeriod='day';$('#analysis-period').value='day';refreshFitAnalysis();fitMessage('Η μέτρηση αποθηκεύτηκε σε αυτή τη συσκευή.');
    $('#analysis-results').scrollIntoView({block:'start'});
  };
