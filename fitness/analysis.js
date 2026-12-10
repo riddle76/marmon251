@@ -175,7 +175,7 @@ function mergeFitPhotos(texts){
  if(record.avgHr>record.maxHr){delete record.maxHr;ambiguous.add('maxHr');}
  return {record,ambiguous:[...ambiguous]};
 }
-let fitAnalysisInit=false,fitAnalysisOpen=false,fitAnalysisPeriod='day',fitAnalysisUrls=[];
+let fitAnalysisInit=false,fitAnalysisOpen=false,fitAnalysisPeriod='all',fitAnalysisUrls=[];
 const fitForm=()=>$('#analysis-form');
 const fitMessage=s=>{$('#analysis-message').textContent=s};
 function fitDateRange(d,period){
@@ -217,14 +217,16 @@ function refreshFitAnalysis(){
  const dayOptions=$('#analysis-days');
  dayOptions.innerHTML='<option value="">Διάλεξε καταγραφή</option>'+recent.slice(0,370).map(date=>'<option value="'+safe(date)+'">'+safe(fitDateLabel(date))+'</option>').join('');
  dayOptions.value=recent.includes(d)?d:'';
- const [start,end]=fitDateRange(d,fitAnalysisPeriod);
- const inRange=r=>r.date>=start&&r.date<=end;
- const device=all.filter(inRange).sort((a,b)=>fitDeviceKey(a).localeCompare(fitDeviceKey(b)));
- const logged=full.filter(inRange).slice().sort((a,b)=>a.date.localeCompare(b.date));
- const period=fitAnalysisPeriod;
- let html='<div class="dayhead"><strong>'+safe(period==='day'?fitDateLabel(d):fitDateLabel(start,true)+' έως '+fitDateLabel(end,true))+'</strong></div>';
- if(!device.length&&!logged.length)html+='<p class="hint">Δεν υπάρχουν καταγραφές για την περίοδο. Αυτό δεν σημαίνει ότι δεν προπονήθηκες.</p>';
- if(period!=='day'){
+ const period=fitAnalysisPeriod, showAll=period==='all';
+ $('#analysis-date-filter').hidden=showAll;
+ const [start,end]=fitDateRange(d,period);
+ const inRange=r=>fitValidDay(r.date)&&(showAll||(r.date>=start&&r.date<=end));
+ const device=all.filter(inRange);
+ const logged=full.filter(inRange);
+ const title=showAll?'Όλες οι καταγραφές':period==='day'?fitDateLabel(d):fitDateLabel(start,true)+' έως '+fitDateLabel(end,true);
+ let html='<div class="dayhead"><strong>'+safe(title)+'</strong></div>';
+ if(!device.length&&!logged.length)html+='<p class="hint">'+(showAll?'Δεν υπάρχουν αποθηκευμένες προπονήσεις σε αυτή τη συσκευή.':'Δεν υπάρχουν καταγραφές για την επιλεγμένη περίοδο.')+'</p>';
+ if(period==='week'||period==='month'){
    const sums=(key,format)=>{const vals=device.filter(r=>r[key]!==undefined);return vals.length?format(vals.reduce((n,r)=>n+r[key],0))+' ('+vals.length+'/'+device.length+' μετρήσεις)':'—';};
    const n=new Set([...device.map(r=>r.date),...logged.map(h=>h.date)]).size;
    const sets=logged.reduce((n,h)=>n+Object.values(h.sets).reduce((a,r)=>a+fitExerciseSets(r).length,0),0);
@@ -266,7 +268,9 @@ function fitFillForm(data,{clear=false}={}){
  refreshFitEndPreview();
 }
 function initFitAnalysis(){
- fitAnalysisInit=true;$('#analysis-day').value=dateKey();fitFillForm({date:dateKey()});
+ fitAnalysisInit=true;
+ $('#analysis-day').value=[...db.history,...(db.device||[])].map(r=>r.date).filter(fitValidDay).sort().at(-1)||dateKey();
+ fitFillForm({date:dateKey()});
 
  initFitCharts();
  const view=page=>{
@@ -395,7 +399,7 @@ function initFitAnalysis(){
    db.device=[...rest,r];
    if(!save()){if(prior===undefined)delete db.device;else db.device=prior;fitMessage('Η μέτρηση δεν αποθηκεύτηκε.');return;}
    resetPhotos();fitFillForm({date:r.date},{clear:true});
-   $('#analysis-day').value=r.date;fitAnalysisPeriod='day';$('#analysis-period').value='day';refreshFitAnalysis();fitMessage('Η μέτρηση αποθηκεύτηκε σε αυτή τη συσκευή.');
+   $('#analysis-day').value=r.date;refreshFitAnalysis();fitMessage('Η μέτρηση αποθηκεύτηκε σε αυτή τη συσκευή.');
    $('#analysis-results').scrollIntoView({block:'start'});
  };
 }
