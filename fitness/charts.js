@@ -2,8 +2,8 @@
 'use strict';
 const fitGroups={
  chest:'Στήθος',cable:'Πλάτη',row:'Πλάτη',pulldown:'Πλάτη',
- curl:'Δικέφαλοι',hammer:'Δικέφαλοι',tri:'Τρικέφαλοι',lateral:'Ώμοι',
- press:'Πόδια & γλουτοί',legcurl:'Πόδια & γλουτοί',ext:'Πόδια & γλουτοί',bridge:'Πόδια & γλουτοί',calf:'Πόδια & γλουτοί',
+ curl:'Δικέφαλοι',hammer:'Δικέφαλοι',tri:'Τρικέφαλοι',tridb:'Τρικέφαλοι',lateral:'Ώμοι',
+ press:'Πόδια & γλουτοί',legcurl:'Πόδια & γλουτοί',ext:'Πόδια & γλουτοί',bridge:'Πόδια & γλουτοί',calf:'Πόδια & γλουτοί',squat:'Πόδια & γλουτοί',
  dead:'Κορμός',bird:'Κορμός'
 };
 function fitChartDates(start,end){

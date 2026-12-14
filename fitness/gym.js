@@ -30,13 +30,15 @@
       const state = index < 0
         ? `<p class="gym-set">✓ Έκανες ${sets.length} από ${sets.length} σετ</p>`
         : `<p class="gym-set">Σετ ${index+1} από ${sets.length}</p>
-          <p class="gym-target">Στόχος: <strong>${target(id)} επαναλήψεις${side}</strong></p>
+          <p class="gym-target">Στόχος: <strong>${sets.length} × ${target(id)}${side}</strong></p>
           <div class="gym-fields">
             <label>${safe(exercise.unit)}<input name="gymWeight" inputmode="decimal" type="number" min="0" max="1000" step="any" value="${safe(row.weight)}" placeholder="κιλά" required></label>
             <label>Επαναλήψεις<input name="gymReps" inputmode="numeric" type="number" min="1" max="200" step="1" value="${safe(row.reps)}" placeholder="${target(id)}" required></label>
           </div>
           <button type="submit" class="primary">Έγινε το σετ</button>`;
       content.innerHTML = `<p class="gym-count">Άσκηση ${position+1} από ${list.length}${position>=baseCount?' · Προαιρετική':''}</p>
+        <a class="gym-video" href="${safe(exercise.video)}" target="_blank" rel="noopener noreferrer">▶ Βίντεο άσκησης</a>
+        <details class="gym-how"><summary>Πώς γίνεται</summary><p>${safe(exercise.hint)}</p></details>
         <form id="gym-set-form" novalidate>${state}<p id="gym-error" role="alert" hidden></p></form>
         ${buttons(position>0,true)}
         ${completed()?'<button type="button" class="gym-finish" data-gym="summary">Προς ολοκλήρωση προπόνησης</button>':''}`;
