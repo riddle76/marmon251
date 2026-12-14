@@ -36,3 +36,13 @@
 #gym-mode .gym-how{margin:8px 0 10px;color:#d4e2eb;font-size:1.12rem}
 #gym-mode .gym-how>summary{cursor:pointer;min-height:44px;padding:8px 0}
 #gym-mode .gym-how p{color:#fff}
+
+.core-chooser{padding:10px 12px;border:1px solid #728795;border-radius:12px;margin:10px 0}
+.core-chooser summary{min-height:44px;padding:8px 0;font-weight:750;cursor:pointer}
+.core-choice{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;align-items:center;padding:9px 0;border-top:1px solid #647b89}
+.core-choice strong{grid-column:1/-1}
+.core-choice a,.core-choice span{display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:9px;padding:5px;text-align:center}
+.core-choice a{background:#1b332a;color:#e0ff8d;text-decoration:underline}
+.core-choice span{font-weight:700}
+#gym-mode .core-chooser{font-size:1.13rem}
+#gym-mode .core-chooser summary{color:#fff}

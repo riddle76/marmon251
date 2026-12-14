@@ -39,6 +39,7 @@
           <button type="submit" class="primary">Έγινε το σετ</button>`;
       content.innerHTML = `<p class="gym-count">Άσκηση ${position+1} από ${list.length}${position>=baseCount?' · Προαιρετική':''}</p>
         <a class="gym-video" href="${safe(exercise.video)}" target="_blank" rel="noopener noreferrer">▶ Βίντεο άσκησης</a>
+        ${fitCoreChooser(id)}
         <details class="gym-how"><summary>Πώς γίνεται</summary><p>${safe(exercise.hint)}</p></details>
         <form id="gym-set-form" novalidate>${state}<p id="gym-error" role="alert" hidden></p></form>
         ${buttons(position>0,true)}
@@ -63,6 +64,16 @@
     $('#gym-open').focus({preventScroll:true});
   });
   panel.addEventListener('click', event => {
+    const core = event.target.closest('button[data-fit-core]');
+    if (core) {
+      if(fitSelectCore(core.dataset.fitCore)){panel.scrollTop=0;show();}
+      else {
+        const message=core.closest('.core-chooser').querySelector('.core-choice-message');
+        message.hidden=false;
+        message.textContent='Δεν άλλαξε η άσκηση κοιλιακών.';
+      }
+      return;
+    }
     const action = event.target.closest('button[data-gym]')?.dataset.gym;
     if (!action) return;
     if (action === 'close') { panel.close(); return; }

@@ -17,10 +17,12 @@ row:{name:'Κωπηλατική με έναν αλτήρα σε πάγκο',sets
 hammer:{name:'Σφυριά · δικέφαλοι με ουδέτερη λαβή',sets:2,reps:'10–12 ανά χέρι',weight:6,rest:75,unit:'κιλά ανά χέρι',video:'https://www.muscleandstrength.com/exercises/standing-hammer-curl.html',hint:'Δοκιμή 6 κιλά ανά χέρι, ή λιγότερα αν χρειάζεται. Παλάμες αντικριστές, αγκώνες κοντά στα πλευρά, χωρίς κούνημα κορμού.'},
 pulldown:{name:'Έλξεις στην ψηλή τροχαλία',sets:2,reps:'12',weight:'',rest:90,unit:'ένδειξη κιλών',video:'https://locator.lifefitness.com/virtualcoach/video.aspx?s=11',hint:'Με ελαφριά αντίσταση, τράβα τη λαβή προς το πάνω μέρος του στήθους, όχι πίσω από τον αυχένα. Κράτα τον κορμό σταθερό.'},
 lateral:{name:'Πλάγιες άρσεις με αλτήρες',sets:2,reps:'12',weight:'',rest:75,unit:'κιλά ανά χέρι',video:yt('4p_m96HXMLk'),hint:'Διάλεξε ελαφριά βαράκια. Σήκωσε τα χέρια στα πλάγια με λίγο λυγισμένους αγκώνες, μέχρι εκεί που νιώθεις άνετα και χωρίς φόρα.'},
+crunch:{name:'Κλασικοί κοιλιακοί στο στρώμα',sets:3,reps:'15',weight:0,rest:60,unit:'χωρίς πρόσθετο βάρος',video:mayo('abdominal-crunch','20084664'),hint:'Γόνατα λυγισμένα και πέλματα στο πάτωμα. Ανασήκωσε λίγο τις ωμοπλάτες και κατέβα αργά. Μην τραβάς τον αυχένα.'},
 tridb:{name:'Τρικέφαλοι με αλτήρα στον πάγκο',sets:3,reps:'15 ανά χέρι',weight:'',rest:75,unit:'κιλά ανά χέρι',video:mayo('triceps-extension','20084676'),hint:'Ξάπλωσε στον πάγκο. Κράτα τον βραχίονα σταθερό και λύγισε αργά μόνο τον αγκώνα.'},
 squat:{name:'Καθίσματα χωρίς βάρος',sets:3,reps:'15',weight:0,rest:75,unit:'χωρίς πρόσθετο βάρος',video:mayo('squat','20084663'),hint:'Πάτησε σταθερά και κατέβα μόνο όσο σε βολεύει, χωρίς πόνο.'}
 };
 const fitSets=3, fitReps=15;
+const fitCoreChoices=['dead','crunch','bird'];
 const days=[
  {name:'Δευτέρα',title:'Χέρια & πάνω σώμα',desc:'Έμφαση σε δικέφαλους και τρικέφαλους, μαζί με στήθος και πλάτη',ids:['chest','cable','curl','tri','hammer','tridb'],optional:['pulldown','dead']},
  {name:'Τετάρτη',title:'Πόδια & κορμός',desc:'Μηχανήματα, γλουτοί, γάμπες και κορμός',ids:['press','legcurl','ext','bridge','calf','dead'],optional:['squat','bird']},
