@@ -31,6 +31,7 @@
         ? `<p class="gym-set">✓ Έκανες ${sets.length} από ${sets.length} σετ</p>`
         : `<p class="gym-set">Σετ ${index+1} από ${sets.length}</p>
           <p class="gym-target">Στόχος: <strong>${sets.length} × ${target(id)}${side}</strong></p>
+          ${exercise.gymStart?'<p class="gym-target">'+safe(exercise.gymStart)+'</p>':''}
           <div class="gym-fields">
             <label>${safe(exercise.unit)}<input name="gymWeight" inputmode="decimal" type="number" min="0" max="1000" step="any" value="${safe(row.weight)}" placeholder="κιλά" required></label>
             <label>Επαναλήψεις<input name="gymReps" inputmode="numeric" type="number" min="1" max="200" step="1" value="${safe(row.reps)}" placeholder="${target(id)}" required></label>
