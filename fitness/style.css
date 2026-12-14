@@ -46,3 +46,11 @@
 .core-choice span{font-weight:700}
 #gym-mode .core-chooser{font-size:1.13rem}
 #gym-mode .core-chooser summary{color:#fff}
+
+.exercise-extra-videos{margin:0 0 10px}
+.exercise-extra-videos summary{min-height:44px;padding:8px 10px;cursor:pointer;border:1px solid #728795;border-radius:10px;font-weight:750}
+.exercise-extra-videos ul{padding:0;margin:6px 0 0;list-style:none}
+.exercise-extra-videos li+li{margin-top:7px}
+.exercise-extra-videos a{display:block;min-height:48px;padding:8px 12px;border:1px solid #647b89;border-radius:10px;color:#e0ff8d;background:#172832;text-decoration:none}
+.exercise-extra-videos a small{display:block;font-weight:650;color:#d4e2eb}
+#gym-mode .exercise-extra-videos summary,#gym-mode .exercise-extra-videos a{font-size:1.13rem;min-height:50px}

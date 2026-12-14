@@ -38,7 +38,7 @@
           </div>
           <button type="submit" class="primary">Έγινε το σετ</button>`;
       content.innerHTML = `<p class="gym-count">Άσκηση ${position+1} από ${list.length}${position>=baseCount?' · Προαιρετική':''}</p>
-        <a class="gym-video" href="${safe(exercise.video)}" target="_blank" rel="noopener noreferrer">▶ Βίντεο άσκησης</a>
+        ${fitExerciseVideos(id,true)}
         ${fitCoreChooser(id)}
         <details class="gym-how"><summary>Πώς γίνεται</summary><p>${safe(exercise.hint)}</p></details>
         <form id="gym-set-form" novalidate>${state}<p id="gym-error" role="alert" hidden></p></form>
